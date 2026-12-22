@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YoDoctor broadcast</title>
+<meta name="claude:search" content="A broadcast tool for sending one personalised message to a list of contacts from an uploaded Excel or CSV sheet. You map the name, phone and email columns, write a WhatsApp message or an email with placeholders, then open each personalised chat or email in one click and tick off who has been sent. Blue and green YoDoctor styling, like a bulk messaging or mail merge dashboard.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:light-dark(#f8fbfe,#081520);--card:light-dark(#fff,#10233a);--ink:light-dark(#0f2233,#e6eef6);--mute:light-dark(#4f6274,#a3b6c8);--line:light-dark(#d6e3ef,#22405c);--blue:light-dark(#116ea7,#6bb8ea);--btn:#116ea7;--deep:#0c3a5c;--green:light-dark(#15803d,#4cc27a);--wa:#128c4a;--soft:light-dark(#eef5fb,#15304a);--wasoft:light-dark(#e3f6e9,#123826);--warn:light-dark(#fff4dc,#33280f);--warnink:light-dark(#7a4b00,#f3c868)}
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Plus Jakarta Sans',Inter,sans-serif;line-height:1.1;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
+button.pri{background:var(--btn);border-color:var(--btn);color:#fff}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;width:100%}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#fff;border-bottom:1px solid #e2eaf2;color:#0f2233}
+.nav{max-width:1240px;margin:0 auto;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.nav .l{display:flex;align-items:center;gap:12px}
+.nav img{height:50px;width:auto;display:block}
+.pill{font-size:13px;color:#4a5c6a;border:1px solid #d3e0ec;border-radius:99px;padding:4px 12px}
+.nav a{color:#2e4250;text-decoration:none;font-size:15px}
+.nav a.cta{background:#116ea7;color:#fff;padding:11px 18px;border-radius:10px;font-weight:600}
+.hero{background:light-dark(#eef5fb,#0d2236)}
+.hd{max-width:1240px;margin:0 auto;padding:44px 20px 100px;display:grid;gap:18px}
+.eb{margin:0;font-size:14px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--green)}
+.hd h1{font-size:clamp(32px,4.6vw,52px);font-weight:800;letter-spacing:-.02em;max-width:780px}
+.hd p.sub{margin:0;color:var(--mute);max-width:640px;font-size:18px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;max-width:900px;margin-top:6px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 18px rgb(12 58 92/.06)}
+.stats i{flex:none;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--soft);color:var(--blue)}
+.stats b{display:block;font:800 28px/1.05 'Plus Jakarta Sans',sans-serif}
+.stats small{font-size:13px;color:var(--mute)}
+.stats .g i{background:var(--wasoft);color:var(--green)}.stats .g b{color:var(--green)}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+main{max-width:1240px;margin:-60px auto 0;padding:0 20px 48px;display:grid;gap:20px;position:relative}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 10px 30px rgb(12 58 92/.08)}
+.card h2{font-size:20px;margin-bottom:12px;display:flex;gap:10px;align-items:center}
+.n{width:30px;height:30px;border-radius:10px;background:var(--btn);color:#fff;font-size:14px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:20px;align-items:start}
+.drop{border:2px dashed light-dark(#9cc3e2,#2f5b80);border-radius:16px;padding:24px;text-align:center;background:var(--soft)}
+.drop svg{display:block;margin:0 auto 8px;color:var(--blue)}
+.drop.on{border-color:var(--blue)}
+.drop label{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--btn);color:#fff;font-weight:600;cursor:pointer}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}
+.map label,.f label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.stat{font-size:14px;color:var(--mute);margin:10px 0 0}
+.tabs{display:flex;gap:6px;background:var(--soft);padding:4px;border-radius:12px;margin-bottom:14px}
+.tabs button{flex:1;border:0;background:transparent}
+.tabs button{display:inline-flex;gap:8px;align-items:center;justify-content:center}
+#tWa[aria-selected=true]{background:var(--wa);color:#fff}
+#tEm[aria-selected=true]{background:var(--btn);color:#fff}
+.f{display:grid;gap:12px}
+textarea{min-height:150px;resize:vertical;line-height:1.5}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:34px;padding:0 10px;font-size:13px;border-radius:99px;background:var(--soft)}
+.pv{background:var(--soft);border-radius:14px;padding:14px 16px;white-space:pre-wrap;font-size:15px;border:1px solid var(--line)}
+.pv.wa{background:var(--wasoft);border-color:light-dark(#bfe6cc,#1f5a3a);border-radius:14px 14px 14px 4px}
+.pv b{display:block;font-size:13px;color:var(--mute);margin-bottom:4px;font-weight:600}
+.note{font-size:14px;color:var(--mute);margin:0}
+.drop .fmt{margin-top:12px;padding-top:12px;border-top:1px dashed light-dark(#b7d2e8,#2a4f70);font-size:13px;color:var(--mute)}
+.drop .fmt code{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px;color:var(--ink)}
+button.sm{min-height:36px;padding:0 12px;font-size:13px;border-radius:8px}
+button.ghost{background:var(--card)}
+.tplRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tplRow button{min-height:34px;padding:0 12px;font-size:13px;border-radius:99px;background:var(--soft)}
+.tplRow button.on{background:var(--wa);border-color:var(--wa);color:#fff}
+.attach{border:1px solid light-dark(#bfe6cc,#1f5a3a);background:var(--wasoft);border-radius:14px;padding:12px 14px;display:grid;gap:10px}
+.attachTop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.attachPrev{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.attachPrev img{width:54px;height:54px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none}
+.attachMeta{min-width:0;flex:1}
+.attachMeta strong{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.attachMeta small{display:block;font-size:12px;color:var(--mute)}
+.pvImg{display:block;max-width:220px;max-height:150px;object-fit:cover;border-radius:10px;margin:6px 0 10px;border:1px solid light-dark(#bfe6cc,#1f5a3a)}
+.nav .links{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.nav a.sec{border:1px solid #d3e0ec;padding:9px 14px;border-radius:10px;font-weight:600;color:#116ea7;background:#f8fbfe}
+.apiBar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.badges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bdg{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:5px 11px;border-radius:99px;background:var(--soft);color:var(--mute);border:1px solid var(--line)}
+.bdg.ok{background:var(--wasoft);color:var(--green);border-color:light-dark(#bfe6cc,#1f5a3a)}
+.bdg.err{background:var(--warn);color:var(--warnink);border-color:light-dark(#f1d79c,#5a4618)}
+.cfgGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.cfgBox{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+.cfgBox h3{margin:0;font-size:15px}
+.cfgBox label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.metaBox{border:1px solid var(--line);background:var(--soft);border-radius:14px;padding:12px 14px;display:grid;gap:10px}
+.metaGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.metaGrid label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.seg{display:flex;gap:6px;background:var(--card);padding:4px;border-radius:10px;border:1px solid var(--line)}
+.seg button{flex:1;min-height:36px;border:0;background:transparent;font-size:13px;border-radius:8px}
+.seg button.on{background:var(--wa);color:#fff}
+.seg.em button.on{background:var(--btn);color:#fff}
+.attach.em{border-color:var(--line);background:var(--soft)}
+.tplRow.em button.on{background:var(--btn);border-color:var(--btn);color:#fff}
+.emCardPv{background:#fff;border:1px solid #d6e3ef;border-radius:12px;overflow:hidden;color:#0f2233;margin-top:6px;white-space:normal}
+.emCardPv .ehd{padding:12px 16px;border-bottom:1px solid #e6eff7;background:#fff}
+.emCardPv .ehd img{height:32px;width:auto;display:block}
+.emCardPv .ebd{padding:16px;font-size:14px;line-height:1.55}
+.emCardPv .ebd h4{margin:0 0 10px;font-size:16px;color:#0f2233}
+.emCardPv .ebtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.emCardPv .ebtn{display:inline-block;padding:8px 14px;border-radius:8px;color:#fff;text-decoration:none;font-weight:600;font-size:13px;background:#116ea7}
+.emCardPv .ebtn.g{background:#128c4a}
+.emCardPv .eft{padding:10px 16px;background:#eef5fb;color:#4f6274;font-size:12px}
+.attPill{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px;color:var(--ink);margin:4px 0 8px}
+.st.fail{background:light-dark(#fde8e8,#471a1a);color:light-dark(#b91c1c,#f87171)}
+.st.dup{background:light-dark(#fff4dc,#33280f);color:var(--warnink)}
+button.wa{background:var(--wa);border-color:var(--wa);color:#fff}
+button.danger{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.moreBox{margin-top:12px;padding-top:12px;border-top:1px solid #24405a;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sentTag{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--green)}
+.mutedTag{font-size:13px;color:var(--mute)}
+details.clean{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--soft)}
+details.clean summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--ink);list-style:none;display:flex;align-items:center;justify-content:space-between}
+details.clean summary::-webkit-details-marker{display:none}
+details.clean[open] summary{margin-bottom:10px}
+</style>
+<header><div class="nav"><div class="l"><img src="logo.png" alt="YoDoctor – Your Official Doctor"><span class="pill">Broadcast</span></div><div class="links"><a class="sec" href="https://www.yodoctor.in/" target="_blank" rel="noopener">YoDoctor web</a><a class="cta" href="https://play.google.com/store/apps/details?id=com.yodoctor.app" target="_blank" rel="noopener">YoDoctor app</a></div></div></header>
+<section class="hero"><div class="hd">
+<p class="eb">Doctor outreach</p>
+<h1>Send one message to your whole list</h1>
+<p class="sub">Upload your Excel or CSV file, preview the message, and send in 1 click. Duplicate emails and already-sent contacts are skipped automatically.</p>
+<div class="stats" aria-live="polite">
+<div><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/></svg></i><span><b id="sRows">0</b><small>contacts</small></span></div>
+<div><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.5A8.5 8.5 0 1 1 21 11.5z"/></svg></i><span><b id="sWa">0</b><small>WhatsApp numbers</small></span></div>
+<div><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></i><span><b id="sEm">0</b><small>emails</small></span></div>
+<div class="g"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></i><span><b id="sSent">0</b><small>sent so far</small></span></div>
+</div></div></section>
+<main>
+
+<section class="card" aria-label="Account connection">
+<div class="apiBar">
+<div class="badges">
+<span class="bdg" id="bSrv">Checking connection...</span>
+<span class="bdg" id="bEm">Email: checking...</span>
+<span class="bdg" id="bWa">WhatsApp: checking...</span>
+</div>
+<div class="row">
+<button type="button" class="sm" id="cfgToggle">Settings</button>
+</div>
+</div>
+<div id="cfgPanel" hidden>
+<div class="cfgGrid">
+<div class="cfgBox">
+<h3>Email — Gmail SMTP</h3>
+<div><label for="cfgGmailUser">Gmail ID</label><input id="cfgGmailUser" type="email" placeholder="yourname@gmail.com"></div>
+<div><label for="cfgGmailPass">Gmail App Password (16 chars)</label><input id="cfgGmailPass" type="password" placeholder="Leave blank if already saved in .env"></div>
+<div><label for="cfgFromName">Sender display name</label><input id="cfgFromName" placeholder="YoDoctor"></div>
+<div class="row"><button type="button" class="sm" id="btnVerifyEmail">Test Gmail login</button></div>
+</div>
+<div class="cfgBox">
+<h3>WhatsApp — Meta Business Cloud API</h3>
+<div><label for="cfgWaPhoneId">Phone Number ID</label><input id="cfgWaPhoneId" placeholder="e.g. 123456789012345"></div>
+<div><label for="cfgWaToken">Permanent / System User Access Token</label><input id="cfgWaToken" type="password" placeholder="Leave blank if already saved in .env"></div>
+<div><label for="cfgWaVer">Graph API Version</label><input id="cfgWaVer" value="v21.0"></div>
+</div>
+</div>
+<div class="row" style="margin-top:12px;justify-content:space-between">
+<p class="note">Credentials saved to local <code>.env</code> stay on your computer only (never stored in browser localStorage).</p>
+<div class="row"><button type="button" class="pri sm" id="btnSaveCfg">Save to .env</button></div>
+</div>
+</div>
+</section>
+
+<div class="grid">
+<section class="card" aria-labelledby="h1s">
+<h2 id="h1s"><span class="n">1</span>Upload contacts</h2>
+<div class="drop" id="drop">
+<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><p style="margin:0 0 12px;font-weight:600">Drop your .xlsx, .xls or .csv file here</p>
+<div class="row" style="justify-content:center"><label for="file">Upload file</label><input id="file" type="file" accept=".xlsx,.xls,.csv"><button id="dlXlsx" class="ghost" type="button">Download format (.xlsx)</button><button id="dlCsv" class="ghost sm" type="button">.csv</button><button id="sample" class="sm" type="button">Try sample</button></div>
+<div class="fmt">Columns used: <code>Name</code> <code>Clinic</code> <code>Mobile</code> <code>Email</code></div>
+</div>
+<div id="mapBox" hidden>
+<p class="stat" id="stat" style="margin-bottom:10px"></p>
+<details class="clean" id="mapDetails">
+<summary><span>Column mapping &amp; country code</span><span class="note" style="font-size:12px">Auto-detected ▾</span></summary>
+<div class="map" style="margin-top:0">
+<div><label for="cName">Name column</label><select id="cName"></select></div>
+<div><label for="cPhone">Phone column</label><select id="cPhone"></select></div>
+<div><label for="cEmail">Email column</label><select id="cEmail"></select></div>
+<div><label for="cc">Country code</label><input id="cc" value="91" inputmode="numeric"></div>
+</div>
+</details>
+</div>
+</section>
+
+<section class="card" aria-labelledby="h2s">
+<h2 id="h2s"><span class="n">2</span>Write the message</h2>
+<div class="tabs" role="tablist"><button role="tab" id="tWa" aria-selected="true" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.5A8.5 8.5 0 1 1 21 11.5z"/></svg>WhatsApp</button><button role="tab" id="tEm" aria-selected="false" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Email</button></div>
+<div class="f">
+<div id="waTools" class="f">
+<div>
+<p class="note" style="margin-bottom:6px">WhatsApp template (includes YoDoctor App &amp; Web links):</p>
+<div class="tplRow" id="waTpls">
+<button type="button" data-tpl="intro" class="on">Clinic Intro Template</button>
+<button type="button" data-tpl="demo">Quick Demo Invite</button>
+<button type="button" data-tpl="follow">Follow-up Template</button>
+<button type="button" id="addLinks">+ Add App &amp; Web links</button>
+</div>
+</div>
+<div class="attach">
+<div class="attachTop">
+<div><strong style="font-size:14px">Attach template image / PDF</strong><div class="note" style="font-size:12px" id="waAttachHint">For Meta Cloud API: uploaded directly as header media. For manual wa.me: copied to clipboard (Ctrl+V).</div></div>
+<div class="row">
+<input id="waImgFile" type="file" accept="image/*,application/pdf" hidden>
+<button type="button" class="sm" id="waImgPick">Choose image / PDF</button>
+<button type="button" class="sm" id="waImgCopy" hidden>Copy image</button>
+<button type="button" class="sm" id="waImgClear" hidden>Remove</button>
+</div>
+</div>
+<div class="attachPrev" id="waImgPrev" hidden>
+<img id="waImgThumb" alt="Attached WhatsApp template image">
+<div class="attachMeta"><strong id="waImgName"></strong><small id="waImgSub">Ready</small></div>
+</div>
+</div>
+<details class="clean">
+<summary><span>WhatsApp API Template Settings (Meta)</span><span class="note" style="font-size:12px">Configure ▾</span></summary>
+<div class="metaBox" style="border:0;padding:0;background:transparent">
+<div class="row" style="justify-content:space-between">
+<span class="note" style="font-size:13px">Send mode</span>
+<div class="seg" role="group" aria-label="Meta WhatsApp message type">
+<button type="button" id="mTpl" class="on">Approved Template (Broadcast)</button>
+<button type="button" id="mTxt">Direct Text (24h window)</button>
+</div>
+</div>
+<div id="metaTplFields" class="metaGrid">
+<div><label for="waTplName">Meta Template Name</label><input id="waTplName" placeholder="e.g. yodoctor_clinic_intro"></div>
+<div><label for="waTplLang">Language Code</label><input id="waTplLang" value="en" placeholder="en or en_US"></div>
+<div style="grid-column:1/-1"><label for="waTplVars">Template Variables ({{1}}, {{2}}, ... comma-separated)</label><input id="waTplVars" placeholder="e.g. {Name}, {Clinic}  (leave empty if none)"></div>
+<div style="grid-column:1/-1"><label for="waMediaUrl">Optional Public Header Image/PDF URL</label><input id="waMediaUrl" placeholder="https://..."></div>
+</div>
+<p class="note" style="font-size:12px" id="metaModeNote">Broadcasts to new contacts require a Meta-approved template in WhatsApp Manager. Attached image/PDF above is uploaded to Meta automatically.</p>
+</div>
+</details>
+</div>
+<div id="emTools" class="f" hidden>
+<div>
+<p class="note" style="margin-bottom:6px">Email templates (1-click preset):</p>
+<div class="tplRow em" id="emTpls">
+<button type="button" data-etpl="intro" class="on">Clinic Intro</button>
+<button type="button" data-etpl="demo">Quick Demo</button>
+<button type="button" data-etpl="follow">Follow-up</button>
+<button type="button" id="emAddLinks">+ Add App &amp; Web links</button>
+</div>
+</div>
+<div class="row" style="justify-content:space-between">
+<span class="note" style="font-size:13px">Email format:</span>
+<div class="seg em" role="group" aria-label="Email format">
+<button type="button" id="emNormal" class="on">Normal Text (Default)</button>
+<button type="button" id="emHtml">Branded HTML + Buttons</button>
+</div>
+</div>
+<div class="attach em">
+<div class="attachTop">
+<div><strong style="font-size:14px">Attach poster image / PDF (optional)</strong><div class="note" style="font-size:12px">Leave empty to send without any attachment.</div></div>
+<div class="row">
+<input id="emFileInput" type="file" accept="image/*,application/pdf" hidden>
+<button type="button" class="sm" id="emFilePick">Choose image / PDF</button>
+<button type="button" class="sm" id="emFileClear" hidden>Remove</button>
+</div>
+</div>
+<div class="attachPrev" id="emFilePrev" hidden>
+<img id="emFileThumb" alt="Attached email poster">
+<div class="attachMeta"><strong id="emFileName"></strong><small>Will be attached to every email</small></div>
+</div>
+</div>
+</div>
+<div id="subjBox" hidden><label for="subj">Email subject</label><input id="subj"></div>
+<div><label for="msg" id="msgLbl">WhatsApp message</label><textarea id="msg"></textarea></div>
+<div><p class="note" style="margin-bottom:6px">Insert a column from your sheet:</p><div class="chips" id="chips"></div></div>
+<div class="pv" id="pv"></div>
+</div>
+</section>
+</div>
+
+<style>
+.sh{background:#0f2233;color:#fff;margin:-22px -22px 0;padding:20px 22px;border-radius:20px 20px 0 0}
+.sh h2{color:#fff}
+.sh strong{color:#fff}.sh .note{color:#b9cbda}
+.sh button:not(.pri){background:#16314a;border-color:#2b4d6b;color:#fff}
+.prog{height:12px;border-radius:99px;background:#24405a;overflow:hidden;margin:6px 0 4px}
+.prog i{display:block;height:100%;background:var(--green);width:0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td a.go{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:99px;background:var(--btn);color:#fff;text-decoration:none;font-weight:600;white-space:nowrap}
+td .bad{color:var(--mute);font-size:14px}
+.go.wa{background:var(--wa)!important}
+button.pri.wa{background:var(--wa);border-color:var(--wa)}
+th{background:var(--soft)}th:first-child{border-radius:10px 0 0 10px}th:last-child{border-radius:0 10px 10px 0}
+.warn{background:var(--warn);border-color:light-dark(#f1d79c,#5a4618)}.warn h2{color:var(--warnink)}.warn .note{color:var(--ink)}
+.av{display:inline-flex;align-items:center;gap:10px;font-weight:500}.av i{flex:none;width:34px;height:34px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;font-weight:700;background:var(--soft);color:var(--blue)}
+.st.todo{background:light-dark(#e3effa,#173452);color:var(--blue)}.st.skip{background:light-dark(#eef1f4,#1e2c3a);color:var(--mute)}
+.st{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.st.done{background:light-dark(#dcf3e3,#173d27);color:var(--green)}
+tr.sent td{opacity:.7}
+.chk{width:22px;height:22px;accent-color:var(--green)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0f2233;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+</style>
+<section class="card" aria-labelledby="h3s">
+<div class="sh"><h2 id="h3s"><span class="n" style="background:var(--green)">3</span>Send</h2>
+<div class="row" style="justify-content:space-between">
+<div style="flex:1 1 260px"><strong id="pText">Upload a sheet to start</strong><div class="prog"><i id="pBar"></i></div></div>
+<div class="row"><button id="autoSendBtn" class="pri" type="button" disabled>Send All</button><button id="stopSendBtn" class="danger" type="button" hidden>Stop</button><button id="moreBtn" type="button">More options ▾</button></div>
+</div>
+<p class="note" id="tip" style="margin-top:8px">Duplicate email IDs and already-sent contacts are skipped automatically so nobody gets the same message twice.</p>
+<div class="moreBox" id="moreBox" hidden>
+<select id="sendDelay" style="width:auto;min-height:38px;background:#16314a;border-color:#2b4d6b;color:#fff;font-size:14px" aria-label="Delay between messages"><option value="500">Fast (0.5s gap)</option><option value="1000" selected>Normal (1s gap)</option><option value="2000">Safe (2s gap)</option><option value="4000">Slow (4s gap)</option></select>
+<button id="nextBtn" class="sm" type="button" disabled>Manual: Open next</button>
+<button id="bcc" class="sm" type="button" hidden>Copy 50 emails (BCC)</button>
+<button id="copyLog" class="sm" type="button">Copy status report</button>
+<button id="reset" class="sm" type="button">New campaign (clear sent)</button>
+</div>
+</div>
+<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Sent</th><th>Name</th><th id="thTo">Phone</th><th>Status</th><th>Action</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="row" id="footSendBar" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line);justify-content:space-between" hidden>
+<span class="note" id="footSendNote"></span>
+<div class="row"><button id="autoSendBtn2" class="pri" type="button" disabled>Send All</button><button id="stopSendBtn2" class="danger" type="button" hidden>Stop</button></div>
+</div>
+</section>
+
+<section class="card warn">
+<h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>Safety check</h2>
+<p class="note" id="warnNote">Duplicate email IDs are skipped automatically, and sent contacts stay locked so nobody receives the same email twice.</p>
+</section>
+</main>
+<footer style="border-top:1px solid var(--line);background:var(--card)"><div style="max-width:1240px;margin:0 auto;padding:22px 20px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute)"><span style="display:flex;align-items:center;gap:12px"><img src="logo.png" alt="" style="height:34px;width:auto;background:#fff;border-radius:6px">© 2026 YoDoctor · Transforming the future of healthcare</span><span style="display:flex;gap:16px;flex-wrap:wrap"><a href="https://www.yodoctor.in/" target="_blank" rel="noopener" style="color:var(--blue)">yodoctor.in</a><a href="https://play.google.com/store/apps/details?id=com.yodoctor.app" target="_blank" rel="noopener" style="color:var(--blue)">Play Store App</a><a href="https://www.instagram.com/yodoctor_official/" target="_blank" rel="noopener" style="color:var(--blue)">Instagram</a></span></div></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="/vendor/xlsx.full.min.js" onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';document.head.appendChild(s)"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const K='ydbc3';
+const WEB_URL='https://www.yodoctor.in/';
+const APP_URL='https://play.google.com/store/apps/details?id=com.yodoctor.app';
+const LINKS_BLOCK=`🌐 Website: ${WEB_URL}\n📱 YoDoctor App: ${APP_URL}`;
+const WA_TPLS={
+  intro:`*Namaste Dr. {Name}* 🙏\n\n*YoDoctor* aapke clinic *{Clinic}* ke liye ek smart token aur appointment system laya hai — taaki patients ghar se slot book karein, live token dekhein aur evening rush aasani se manage ho.\n\n✅ Live patient queue & token tracking\n✅ Kam waiting time, smooth reception\n✅ 10-minute quick clinic setup\n\n🔗 *Explore YoDoctor:*\n${LINKS_BLOCK}\n\nAgar pasand aaye to reply karein — hum aapke clinic par 10 min ka free demo dikha denge!`,
+  demo:`*Hello Dr. {Name}* 👋\n\n*YoDoctor* ke saath apne clinic *{Clinic}* ko digital queue & online booking se jodein.\n\n📌 Patients ghar se appointment & live token status dekh sakte hain\n📌 Reception staff ka manual load kam hota hai\n\n🔗 *Links:*\n${LINKS_BLOCK}\n\nKya hum is week 10 min ka quick demo schedule kar sakte hain?`,
+  follow:`*Namaste Dr. {Name}* 🙏\n\nHumne aapse *YoDoctor* ke baare me baat ki thi. Aap niche diye gaye links par website aur app dekh sakte hain:\n\n${LINKS_BLOCK}\n\nJab bhi free hon batayein, hum aapke receptionist ko setup dikha denge.`
+};
+const EM_TPLS={
+  intro:{
+    subj:"YoDoctor for your clinic — Shorter patient queues",
+    body:`Dear Dr. {Name},\n\nI am reaching out from YoDoctor. We help clinics like {Clinic} manage patient queues smoothly by letting patients book from home and track their live token number.\n\nWebsite: ${WEB_URL}\nApp: ${APP_URL}\n\nIf you would like a quick 10-minute demo for your clinic, please reply to this email.\n\nRegards,\n[Your Name]\nYoDoctor`
+  },
+  demo:{
+    subj:"Quick 10-min demo for {Clinic} — YoDoctor",
+    body:`Hello Dr. {Name},\n\nWith YoDoctor, patients at {Clinic} can book slots online and check their live token status before arriving — reducing crowd and manual work at reception.\n\nExplore Website: ${WEB_URL}\nDownload App: ${APP_URL}\n\nWould you be available this week for a short 10-minute demo?\n\nRegards,\n[Your Name]\nYoDoctor`
+  },
+  follow:{
+    subj:"Following up on YoDoctor for {Clinic}",
+    body:`Dear Dr. {Name},\n\nJust following up on our earlier conversation about YoDoctor for {Clinic}.\n\nYou can check our website and mobile app here:\nWebsite: ${WEB_URL}\nApp: ${APP_URL}\n\nLet us know a convenient time and we will help your reception team get started.\n\nRegards,\n[Your Name]\nYoDoctor`
+  }
+};
+const FMT_ROWS=[
+  {Name:'Priya Sharma',Clinic:'Sharma Child Clinic',Mobile:'9810012345',Email:'priya.sample@example.com'},
+  {Name:'Rakesh Gupta',Clinic:'Gupta Dental Care',Mobile:'9999054321',Email:'rakesh.sample@example.com'}
+];
+let S={rows:[],cols:[],file:'',ch:'em',tpl:'intro',emTpl:'intro',emMode:'text',waMode:'template',waTplName:'',waTplLang:'en',waTplVars:'{Name}, {Clinic}',waMediaUrl:'',sent:{},sentTargets:{},wa:WA_TPLS.intro,subj:EM_TPLS.intro.subj,em:EM_TPLS.intro.body};
+let waFile={file:null,dataUrl:'',name:'',type:'',mediaId:''};
+let emFile={file:null,dataUrl:'',name:'',type:''};
+let srv={connected:false,emailConfigured:false,whatsappConfigured:false};
+let rowErr={},sendingIdx=-1,stopBulk=false,bulkRunning=false;
+try{
+  const old=JSON.parse(localStorage.getItem('ydbc2')||'null');
+  const s=JSON.parse(localStorage.getItem(K)||'null')||old;
+  if(s){Object.assign(S,s);if(!S.sentTargets)S.sentTargets={}}
+}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)};
+const guess=re=>S.cols.find(c=>re.test(c))||'';
+
+function dlFormat(type){
+  if(type==='xlsx'&&typeof XLSX!=='undefined'){
+    const ws=XLSX.utils.json_to_sheet(FMT_ROWS);
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,'Contacts');
+    XLSX.writeFile(wb,'yodoctor-broadcast-format.xlsx');
+    toast('Format downloaded (.xlsx)');
+    return;
+  }
+  const csv=['Name,Clinic,Mobile,Email',...FMT_ROWS.map(r=>[r.Name,r.Clinic,r.Mobile,r.Email].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','))].join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='yodoctor-broadcast-format.csv';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  toast('Format downloaded (.csv)');
+}
+$('dlXlsx').onclick=()=>dlFormat('xlsx');
+$('dlCsv').onclick=()=>dlFormat('csv');
+
+function load(rows,name){
+  rows=rows.filter(r=>Object.values(r).some(v=>String(v).trim()));
+  if(!rows.length){toast('No rows found in that file');return}
+  S.rows=rows;S.cols=Object.keys(rows.reduce((a,r)=>Object.assign(a,r),{}));S.file=name;S.sent={};rowErr={};
+  S.map={name:guess(/name|naam|doctor/i),phone:guess(/phone|mobile|whats|contact|number|no\.?$/i),email:guess(/mail/i)};
+  save();render();toast(rows.length+' contacts loaded');
+}
+function parseCsv(txt){
+  const s=String(txt||'').replace(/^\uFEFF/,'');
+  const first=s.split(/\r?\n/).find(l=>l.trim())||'';
+  const count=(ch)=>{let n=0,q=false;for(const c of first){if(c==='"')q=!q;else if(!q&&c===ch)n++}return n};
+  const sep=count('\t')>count(',')&&count('\t')>=count(';')?'\t':count(';')>count(',')?';':',';
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<s.length;i++){
+    const c=s[i],nx=s[i+1];
+    if(q){
+      if(c==='"'&&nx==='"'){cur+='"';i++}
+      else if(c==='"'){q=false}
+      else cur+=c;
+    }else{
+      if(c==='"')q=true;
+      else if(c===sep){row.push(cur);cur=''}
+      else if(c==='\r'||c==='\n'){if(c==='\r'&&nx==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}
+      else cur+=c;
+    }
+  }
+  if(cur.length||row.length){row.push(cur);rows.push(row)}
+  const clean=rows.filter(r=>r.some(v=>String(v).trim()));
+  if(clean.length<2)return[];
+  const hdr=clean[0].map((h,idx)=>String(h||'').trim()||`Column${idx+1}`);
+  return clean.slice(1).map(r=>Object.fromEntries(hdr.map((h,idx)=>[h,String(r[idx]??'').trim()])));
+}
+function readFile(f){
+  const name=f.name||'',ext=(name.split('.').pop()||'').toLowerCase();
+  if(ext==='csv'||ext==='txt'){
+    const r=new FileReader();
+    r.onload=e=>{try{const rows=parseCsv(e.target.result);if(!rows.length)throw new Error('No contact rows found');load(rows,name)}catch(err){console.error(err);toast('Could not read '+name+': '+(err.message||'invalid CSV'))}};
+    r.onerror=()=>toast('Could not read '+name);
+    r.readAsText(f,'UTF-8');
+    return;
+  }
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const bytes=new Uint8Array(e.target.result);
+      if(typeof XLSX==='undefined')throw new Error('Excel parser still loading or unavailable — try .csv or refresh');
+      const wb=XLSX.read(bytes,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      load(XLSX.utils.sheet_to_json(ws,{defval:'',raw:false}),name);
+    }catch(err){
+      console.error(err);
+      try{
+        const text=new TextDecoder('utf-8').decode(e.target.result);
+        const rows=parseCsv(text);
+        if(rows.length){load(rows,name);return}
+      }catch(_){}
+      toast('Could not read '+name+': '+(err.message||'invalid file'));
+    }
+  };
+  r.onerror=()=>toast('Could not read '+name);
+  r.readAsArrayBuffer(f);
+}
+$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)readFile(f)};
+const d=$('drop');
+d.ondragover=e=>{e.preventDefault();d.classList.add('on')};d.ondragleave=()=>d.classList.remove('on');
+d.ondrop=e=>{e.preventDefault();d.classList.remove('on');const f=e.dataTransfer.files[0];if(f)readFile(f)};
+$('sample').onclick=()=>load([
+  {Name:'Priya Sharma',Clinic:'Sharma Child Clinic',Mobile:'98100 12345',Email:'priya.sample@example.com'},
+  {Name:'Rakesh Gupta',Clinic:'Gupta Dental',Mobile:'+91 99990 54321',Email:'rakesh.sample@example.com'},
+  {Name:'Ayesha Khan',Clinic:'Khan Skin Care',Mobile:'09811122233',Email:''},
+  {Name:'Vikram Singh',Clinic:'City Ortho',Mobile:'',Email:'vikram.sample@example.com'}],'Sample list');
+
+const phone=v=>{let p=String(v||'').replace(/\D/g,'');const cc=($('cc').value||'').replace(/\D/g,'');if(!p)return'';if(p.length===11&&p[0]==='0')p=p.slice(1);if(p.length===10&&cc)p=cc+p;return p.length>=11&&p.length<=15?p:''};
+const mail=v=>{const m=String(v||'').trim();return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)?m:''};
+const fill=(t,r)=>{
+  const out=t.replace(/\{([^}]+)\}/g,(m,k)=>{
+    if(k==='Name'&&S.map&&S.map.name)return String(r[S.map.name]??'').trim();
+    if(k in r)return String(r[k]).trim();
+    const ci=Object.keys(r).find(c=>c.toLowerCase()===k.toLowerCase());
+    return ci?String(r[ci]).trim():'';
+  });
+  return out
+    .replace(/\*\s*\*/g,'')
+    .replace(/\bDr\.\s+Dr\.?\s+/gi,'Dr. ')
+    .replace(/\*Dr\.\s+\*Dr\.?\s*/gi,'*Dr. ')
+    .replace(/[^\S\n]{2,}/g,' ');
+};
+const fmtWa=s=>esc(s).replace(/\*([^*\n]+)\*/g,'<strong>$1</strong>');
+const target=r=>S.ch==='wa'?phone(r[S.map.phone]):mail(r[S.map.email]);
+const normTarget=(t,ch=S.ch)=>!t?'':(ch==='wa'?t:t.toLowerCase());
+const tKey=(t,ch=S.ch)=>ch+':'+normTarget(t,ch);
+const isSent=(r,i,ch=S.ch)=>{
+  const t=ch==='wa'?phone(r[S.map.phone]):mail(r[S.map.email]);
+  return Boolean(S.sent[ch+':'+i]||(t&&S.sentTargets&&S.sentTargets[tKey(t,ch)]));
+};
+const link=(r,i)=>{if(S.ch==='wa')return'https://wa.me/'+phone(r[S.map.phone])+'?text='+encodeURIComponent(fill(S.wa,r));return'mailto:'+mail(r[S.map.email])+'?subject='+encodeURIComponent(fill(S.subj,r))+'&body='+encodeURIComponent(fill(S.em,r))};
+const key=i=>S.ch+':'+i;
+
+function rowStates(){
+  const seen=new Set();
+  return S.rows.map((r,i)=>{
+    const t=target(r);
+    const nt=normTarget(t);
+    const dup=Boolean(nt&&seen.has(nt));
+    if(nt&&!dup)seen.add(nt);
+    const sent=!dup&&isSent(r,i);
+    return {r,i,t,dup,sent};
+  });
+}
+
+function opts(sel,val){sel.innerHTML='<option value="">(none)</option>'+S.cols.map(c=>`<option${c===val?' selected':''}>${esc(c)}</option>`).join('')}
+function render(){
+  const has=S.rows.length>0;$('mapBox').hidden=!has;
+  if(has){opts($('cName'),S.map.name);opts($('cPhone'),S.map.phone);opts($('cEmail'),S.map.email);if(!S.map.name||(!S.map.phone&&!S.map.email))$('mapDetails').open=true}
+  $('tWa').setAttribute('aria-selected',S.ch==='wa');$('tEm').setAttribute('aria-selected',S.ch==='em');
+  $('waTools').hidden=S.ch!=='wa';
+  $('emTools').hidden=S.ch!=='em';
+  $('subjBox').hidden=S.ch!=='em';$('bcc').hidden=S.ch!=='em';
+  $('msgLbl').textContent=S.ch==='wa'?'WhatsApp message (preview & 24h mode)':'Message';
+  $('warnNote').textContent=S.ch==='em'
+    ?'Duplicate email IDs are skipped automatically, and sent contacts stay locked so nobody receives the same email twice.'
+    :'Duplicate numbers are skipped automatically. Only message doctors who opted in, use a Meta-approved template, and send in small batches.';
+  $('msg').value=S.ch==='wa'?S.wa:S.em;$('subj').value=S.subj;
+  $('thTo').textContent=S.ch==='wa'?'WhatsApp number':'Email';
+  $('chips').innerHTML=['Name',...S.cols.filter(c=>c!==(S.map&&S.map.name))].map(c=>`<button type="button" data-c="${esc(c)}">{${esc(c)}}</button>`).join('');
+  document.querySelectorAll('#waTpls button[data-tpl]').forEach(b=>b.classList.toggle('on',b.dataset.tpl===S.tpl));
+  document.querySelectorAll('#emTpls button[data-etpl]').forEach(b=>b.classList.toggle('on',b.dataset.etpl===S.emTpl));
+  $('emNormal').classList.toggle('on',S.emMode!=='html');$('emHtml').classList.toggle('on',S.emMode==='html');
+  $('emFilePrev').hidden=!emFile.name;$('emFileClear').hidden=!emFile.name;
+  if(emFile.name){
+    $('emFileThumb').hidden=!emFile.dataUrl;
+    if(emFile.dataUrl)$('emFileThumb').src=emFile.dataUrl;
+    $('emFileName').textContent=emFile.name;
+  }
+  $('mTpl').classList.toggle('on',S.waMode!=='text');$('mTxt').classList.toggle('on',S.waMode==='text');
+  $('metaTplFields').hidden=S.waMode==='text';
+  $('metaModeNote').textContent=S.waMode==='text'
+    ?'Direct Text mode only works if the recipient messaged your WhatsApp Business number in the last 24 hours.'
+    :'Broadcasts to new contacts require a Meta-approved template in WhatsApp Manager. Attached image/PDF above is uploaded to Meta automatically.';
+  $('waTplName').value=S.waTplName||'';$('waTplLang').value=S.waTplLang||'en';$('waTplVars').value=S.waTplVars??'{Name}, {Clinic}';$('waMediaUrl').value=S.waMediaUrl||'';
+  $('waImgPrev').hidden=!waFile.name;$('waImgCopy').hidden=!(waFile.dataUrl&&waFile.type.startsWith('image/'));$('waImgClear').hidden=!waFile.name;
+  if(waFile.name){
+    $('waImgThumb').hidden=!waFile.dataUrl;
+    if(waFile.dataUrl)$('waImgThumb').src=waFile.dataUrl;
+    $('waImgName').textContent=waFile.name;
+    $('waImgSub').textContent=waFile.mediaId?`Uploaded to Meta (ID: ${waFile.mediaId})`:'Ready to upload to Meta / paste';
+  }
+  updateApiBadges();table();preview();
+}
+function preview(){
+  const r=S.rows.find(x=>target(x))||S.rows[0];
+  const t=S.ch==='wa'?S.wa:S.em;
+  $('pv').className='pv'+(S.ch==='wa'?' wa':'');
+  if(!r){$('pv').innerHTML='<b>Preview</b>Upload a sheet to see the message for each contact.';return}
+  const who=esc(fill('{Name}',r)||'first contact');
+  if(S.ch==='em'){
+    const subj=fill(S.subj,r),body=fill(t,r);
+    const attPill=emFile.name?`<div class="attPill">📎 Attached: ${esc(emFile.name)}</div>`:'';
+    if(S.emMode==='html'){
+      const paras=body.trim().split(/\r?\n\s*\r?\n/).filter(Boolean).map(p=>`<p style="margin:0 0 10px">${esc(p).replace(/\r?\n/g,'<br>')}</p>`).join('');
+      $('pv').innerHTML=`<b>Branded HTML Preview for ${who}</b>${attPill}<div class="emCardPv"><div class="ehd"><img src="logo.png" alt="YoDoctor"></div><div class="ebd"><h4>${esc(subj)}</h4>${paras}<div class="ebtns"><a class="ebtn" href="${WEB_URL}" target="_blank" rel="noopener">Visit YoDoctor Web</a><a class="ebtn g" href="${APP_URL}" target="_blank" rel="noopener">Download YoDoctor App</a></div></div><div class="eft">YoDoctor · Transforming the future of healthcare · yodoctor.in</div></div>`;
+      return;
+    }
+    $('pv').innerHTML=`<b>Normal Text Preview for ${who}</b>${attPill}<strong>${esc(subj)}</strong>\n\n${esc(body)}`;
+    return;
+  }
+  const imgHtml=waFile.dataUrl?`<img class="pvImg" src="${waFile.dataUrl}" alt="Attached template image">`:'';
+  const bodyHtml=fmtWa(fill(t,r));
+  const tplNote=(S.waMode!=='text'&&S.waTplName)?`<div style="font-size:12px;color:var(--mute);margin-bottom:6px">Meta Template: <strong>${esc(S.waTplName)}</strong> (${esc(S.waTplLang||'en')}) · Params: ${esc(parseBodyParams(r).join(' | ')||'none')}</div>`:'';
+  $('pv').innerHTML=`<b>Preview for ${who}</b>${tplNote}${imgHtml}${bodyHtml}`;
+}
+function parseBodyParams(r){
+  const raw=String(S.waTplVars||'').trim();
+  if(!raw)return[];
+  return raw.split(',').map(p=>fill(p.trim(),r)).filter(Boolean);
+}
+function table(){
+  const states=rowStates();
+  const uniqueOk=states.filter(x=>x.t&&!x.dup);
+  const dups=states.filter(x=>x.dup).length;
+  const bad=states.filter(x=>!x.t).length;
+  const done=uniqueOk.filter(x=>x.sent).length;
+  const pending=uniqueOk.filter(x=>!x.sent);
+  const label=S.ch==='wa'?'WhatsApp':'Emails';
+  $('stat').textContent=S.rows.length?`${S.file}: ${S.rows.length} rows · ${uniqueOk.length} unique ${S.ch==='wa'?'numbers':'emails'}${dups?` · ${dups} duplicate skipped`:''}`:'';
+  $('pText').textContent=S.rows.length?`${done} of ${uniqueOk.length} sent · ${pending.length} pending${dups?` · ${dups} duplicate`:''}${bad?` · ${bad} invalid`:''}`:'Upload a sheet to start';
+  $('pBar').style.width=uniqueOk.length?(done/uniqueOk.length*100)+'%':'0';
+  const btnTxt=bulkRunning?'Sending...':!S.rows.length?'Send All':pending.length?`Send All ${label} (${pending.length})`:'Send All (0 pending)';
+  const canSend=!bulkRunning&&srv.connected&&pending.length>0;
+  [$('autoSendBtn'),$('autoSendBtn2')].forEach(b=>{b.classList.toggle('wa',S.ch==='wa');b.textContent=btnTxt;b.disabled=!canSend});
+  $('stopSendBtn').hidden=!bulkRunning;$('stopSendBtn2').hidden=!bulkRunning;
+  $('footSendBar').hidden=!S.rows.length;
+  $('footSendNote').textContent=pending.length?`${pending.length} contact${pending.length===1?'':'s'} ready to send`:'All contacts in this list are already sent';
+  $('sRows').textContent=S.rows.length;$('sWa').textContent=S.rows.filter(r=>phone(r[S.map.phone])).length;$('sEm').textContent=S.rows.filter(r=>mail(r[S.map.email])).length;$('sSent').textContent=done;
+  $('nextBtn').disabled=bulkRunning||!pending.length;
+  $('tb').innerHTML=states.map(({r,i,t,dup,sent})=>{
+    const err=rowErr[key(i)],isSending=sendingIdx===i,nm=fill('{Name}',r);
+    const stCls=isSending?'todo':dup?'dup':sent?'done':err?'fail':t?'todo':'skip';
+    const stTxt=isSending?'Sending...':dup?'Duplicate (skipped)':sent?'Sent':err?`Failed: ${err}`:t?'Ready':'Skipped';
+    let act='<span class="mutedTag">—</span>';
+    if(dup){act='<span class="mutedTag">Skipped (duplicate)</span>'}
+    else if(t){
+      if(sent){act='<span class="sentTag">✓ Sent</span>'}
+      else if(srv.connected){act=`<button type="button" class="sm pri autoRow${S.ch==='wa'?' wa':''}" data-i="${i}"${bulkRunning?' disabled':''}>Send</button>`}
+      else{act=`<a class="go${S.ch==='wa'?' wa':''}" data-i="${i}" href="${esc(link(r,i))}" target="_blank" rel="noopener">Open</a>`}
+    }
+    return `<tr class="${sent||dup?'sent':''}"><td><input class="chk" type="checkbox" data-i="${i}" aria-label="Mark ${esc(nm)} as sent"${sent?' checked':''}${t&&!dup?'':' disabled'}></td><td><span class="av"><i aria-hidden="true">${esc(nm.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase())}</i>${esc(nm)}</span></td><td>${t?esc(S.ch==='wa'?'+'+t:t):'<span class="bad">missing or invalid</span>'}</td><td><span class="st ${stCls}" title="${esc(err||stTxt)}">${esc(stTxt.length>42?stTxt.slice(0,40)+'…':stTxt)}</span></td><td>${act}</td></tr>`;
+  }).join('');
+}
+function mark(i,v){
+  const r=S.rows[i],t=r?target(r):'';
+  if(!v&&isSent(r,i)){
+    if(!confirm(`Already sent to ${t||'this contact'}. Unlock it so you can send again?`)){table();return}
+  }
+  S.sent[key(i)]=v;
+  if(t){
+    if(!S.sentTargets)S.sentTargets={};
+    if(v)S.sentTargets[tKey(t)]=Date.now();
+    else delete S.sentTargets[tKey(t)];
+  }
+  if(v)delete rowErr[key(i)];
+  save();table();
+}
+async function copyWaImg(silent){
+  if(!waFile.dataUrl)return false;
+  try{
+    if(!navigator.clipboard||!window.ClipboardItem)throw new Error('unsupported');
+    const img=new Image();img.src=waFile.dataUrl;await img.decode();
+    const cv=document.createElement('canvas');cv.width=img.naturalWidth;cv.height=img.naturalHeight;
+    cv.getContext('2d').drawImage(img,0,0);
+    const blob=await new Promise(res=>cv.toBlob(res,'image/png'));
+    await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
+    toast(silent?'WhatsApp opened — press Ctrl+V in chat to paste image':'Template image copied — press Ctrl+V in WhatsApp');
+    return true;
+  }catch(e){
+    toast(silent?'WhatsApp opened — attach your template image manually in chat':'Browser blocked image copy — attach image manually in WhatsApp');
+    return false;
+  }
+}
+
+function getCreds(){
+  return {
+    gmailUser:$('cfgGmailUser').value.trim(),
+    gmailAppPassword:$('cfgGmailPass').value.trim(),
+    fromName:$('cfgFromName').value.trim()||'YoDoctor',
+    phoneNumberId:$('cfgWaPhoneId').value.trim(),
+    accessToken:$('cfgWaToken').value.trim(),
+    apiVersion:$('cfgWaVer').value.trim()||'v21.0'
+  };
+}
+function updateApiBadges(){
+  const bSrv=$('bSrv'),bEm=$('bEm'),bWa=$('bWa');
+  if(!srv.connected){
+    bSrv.className='bdg err';bSrv.textContent='Manual mode (run "npm start" for 1-click Auto Send)';
+    bEm.className='bdg';bEm.textContent='Email: needs server';
+    bWa.className='bdg';bWa.textContent='WhatsApp: needs server';
+    return;
+  }
+  bSrv.className='bdg ok';bSrv.textContent='Auto-Send Ready';
+  const gmailId=$('cfgGmailUser').value.trim();
+  const emOk=srv.emailConfigured||Boolean(gmailId&&$('cfgGmailPass').value.trim());
+  const waOk=srv.whatsappConfigured||Boolean($('cfgWaPhoneId').value.trim()&&$('cfgWaToken').value.trim());
+  bEm.className='bdg '+(emOk?'ok':'err');bEm.textContent=emOk?`Email: Ready${gmailId?' ('+gmailId+')':''}`:'Email: Setup needed';
+  bWa.className='bdg '+(waOk?'ok':S.ch==='wa'?'err':'');bWa.textContent='WhatsApp: '+(waOk?'Ready':'Setup later in Settings');
+}
+async function checkBackend(){
+  if(location.protocol==='file:'){updateApiBadges();table();return}
+  try{
+    const r=await fetch('/api/health');
+    if(!r.ok)throw new Error('bad status');
+    const d=await r.json();
+    srv={connected:true,emailConfigured:d.emailConfigured,whatsappConfigured:d.whatsappConfigured};
+    if(d.defaults){
+      if(d.defaults.gmailUser)$('cfgGmailUser').value=d.defaults.gmailUser;
+      if(d.defaults.gmailFromName)$('cfgFromName').value=d.defaults.gmailFromName;
+      if(d.defaults.waPhoneNumberId)$('cfgWaPhoneId').value=d.defaults.waPhoneNumberId;
+      if(d.defaults.waApiVersion)$('cfgWaVer').value=d.defaults.waApiVersion;
+      if(!S.waTplName&&d.defaults.waDefaultTemplate)S.waTplName=d.defaults.waDefaultTemplate;
+      if(d.defaults.waDefaultLang&&!S.waTplLang)S.waTplLang=d.defaults.waDefaultLang;
+    }
+  }catch(e){srv.connected=false}
+  updateApiBadges();render();
+}
+$('cfgToggle').onclick=()=>{$('cfgPanel').hidden=!$('cfgPanel').hidden};
+['cfgGmailUser','cfgGmailPass','cfgWaPhoneId','cfgWaToken'].forEach(id=>$(id).oninput=updateApiBadges);
+$('btnSaveCfg').onclick=async()=>{
+  const c=getCreds();
+  try{
+    const r=await fetch('/api/config/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...c,waDefaultTemplate:S.waTplName,waDefaultLang:S.waTplLang})});
+    const d=await r.json();
+    if(!d.ok)throw new Error(d.error||'Save failed');
+    srv.emailConfigured=d.emailConfigured;srv.whatsappConfigured=d.whatsappConfigured;
+    $('cfgGmailPass').value='';$('cfgWaToken').value='';
+    updateApiBadges();toast('Saved credentials to .env');
+  }catch(err){toast('Error: '+err.message)}
+};
+$('btnVerifyEmail').onclick=async()=>{
+  const c=getCreds();
+  try{
+    const r=await fetch('/api/email/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)});
+    const d=await r.json();
+    if(!d.ok)throw new Error(d.error||'Verification failed');
+    srv.emailConfigured=true;updateApiBadges();toast('Gmail SMTP verified for '+d.user);
+  }catch(err){toast('Gmail verify failed: '+err.message)}
+};
+
+async function ensureWaMediaId(){
+  if(!waFile.file)return null;
+  if(waFile.mediaId)return waFile.mediaId;
+  const c=getCreds();
+  const fd=new FormData();
+  fd.append('file',waFile.file);
+  if(c.phoneNumberId)fd.append('phoneNumberId',c.phoneNumberId);
+  if(c.accessToken)fd.append('accessToken',c.accessToken);
+  if(c.apiVersion)fd.append('apiVersion',c.apiVersion);
+  const r=await fetch('/api/whatsapp/upload-media',{method:'POST',body:fd});
+  const d=await r.json();
+  if(!d.ok)throw new Error(d.error||'Media upload failed');
+  waFile.mediaId=d.mediaId;render();
+  return d.mediaId;
+}
+
+async function autoSendRow(i){
+  const states=rowStates(),st=states[i];
+  if(!st||!st.t||st.dup||st.sent)return false;
+  const r=st.r,to=st.t;
+  const c=getCreds();
+  sendingIdx=i;delete rowErr[key(i)];table();
+  try{
+    if(S.ch==='em'){
+      const emailMode=S.emMode==='html'?'html':'text';
+      const subj=fill(S.subj,r),bodyTxt=fill(S.em,r);
+      let resp;
+      if(emFile.file){
+        const fd=new FormData();
+        Object.entries({...c,to,subject:subj,text:bodyTxt,emailMode}).forEach(([k,v])=>{if(v!==undefined&&v!==null)fd.append(k,v)});
+        fd.append('attachment',emFile.file);
+        resp=await fetch('/api/email/send',{method:'POST',body:fd});
+      }else{
+        resp=await fetch('/api/email/send',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...c,to,subject:subj,text:bodyTxt,emailMode})
+        });
+      }
+      const d=await resp.json();
+      if(!d.ok)throw new Error(d.error||'Email send failed');
+    }else{
+      let mediaSpec=null;
+      if(waFile.file){
+        const mediaId=await ensureWaMediaId();
+        mediaSpec={type:waFile.type==='application/pdf'?'document':'image',mediaId,filename:waFile.name};
+      }else if(S.waMediaUrl&&S.waMediaUrl.trim()){
+        const u=S.waMediaUrl.trim();
+        mediaSpec={type:/\.pdf(\?|$)/i.test(u)?'document':'image',link:u,filename:'YoDoctor-Brochure.pdf'};
+      }
+      const body={
+        ...c,
+        to,
+        mode:S.waMode==='text'?'text':'template',
+        templateName:S.waTplName,
+        languageCode:S.waTplLang||'en',
+        bodyParams:parseBodyParams(r),
+        header:mediaSpec,
+        media:mediaSpec,
+        text:fill(S.wa,r)
+      };
+      const resp=await fetch('/api/whatsapp/send',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(body)
+      });
+      const d=await resp.json();
+      if(!d.ok)throw new Error(d.error||'WhatsApp send failed');
+    }
+    S.sent[key(i)]=true;
+    if(!S.sentTargets)S.sentTargets={};
+    S.sentTargets[tKey(to)]=Date.now();
+    save();return true;
+  }catch(err){
+    rowErr[key(i)]=err.message;return false;
+  }finally{
+    sendingIdx=-1;table();
+  }
+}
+
+async function runBulkSend(){
+  if(!srv.connected){toast('Run "npm start" and open http://localhost:3000');return}
+  const queue=rowStates().filter(x=>x.t&&!x.dup&&!x.sent).map(x=>x.i);
+  if(!queue.length){toast('All contacts are already sent');return}
+  bulkRunning=true;stopBulk=false;table();
+  let okCount=0,failCount=0;
+  const gap=Number($('sendDelay').value)||1000;
+  for(let k=0;k<queue.length;k++){
+    if(stopBulk)break;
+    const ok=await autoSendRow(queue[k]);
+    if(ok)okCount++;else failCount++;
+    if(k<queue.length-1&&!stopBulk)await new Promise(res=>setTimeout(res,gap));
+  }
+  bulkRunning=false;stopBulk=false;table();
+  toast(`Finished: ${okCount} sent${failCount?`, ${failCount} failed`:''}`);
+}
+$('autoSendBtn').onclick=runBulkSend;
+$('autoSendBtn2').onclick=runBulkSend;
+$('stopSendBtn').onclick=()=>{stopBulk=true;toast('Stopping after current message...')};
+$('stopSendBtn2').onclick=()=>{stopBulk=true;toast('Stopping after current message...')};
+$('moreBtn').onclick=()=>{$('moreBox').hidden=!$('moreBox').hidden};
+
+$('tb').onclick=async e=>{
+  const btn=e.target.closest('button.autoRow');
+  if(btn){
+    const i=+btn.dataset.i;
+    const ok=await autoSendRow(i);
+    toast(ok?'Sent successfully':'Failed: '+(rowErr[key(i)]||'error'));
+    return;
+  }
+  const a=e.target.closest('a.go');
+  if(a){mark(+a.dataset.i,true);if(S.ch==='wa'&&waFile.dataUrl)copyWaImg(true)}
+};
+$('tb').onchange=e=>{const c=e.target.closest('.chk');if(c)mark(+c.dataset.i,c.checked)};
+$('nextBtn').onclick=()=>{const st=rowStates().find(x=>x.t&&!x.dup&&!x.sent);if(!st)return;window.open(link(st.r,st.i),'_blank','noopener');mark(st.i,true);if(S.ch==='wa'&&waFile.dataUrl)copyWaImg(true);if(S.ch==='em')toast('Opened email draft — press Send there')};
+['cName','cPhone','cEmail'].forEach((id,n)=>$(id).onchange=e=>{S.map[['name','phone','email'][n]]=e.target.value;save();render()});
+$('cc').oninput=()=>{table();preview()};
+$('tWa').onclick=()=>{S.ch='wa';save();render()};$('tEm').onclick=()=>{S.ch='em';save();render()};
+$('mTpl').onclick=()=>{S.waMode='template';save();render()};
+$('mTxt').onclick=()=>{S.waMode='text';save();render()};
+$('waTplName').oninput=e=>{S.waTplName=e.target.value;save();preview()};
+$('waTplLang').oninput=e=>{S.waTplLang=e.target.value;save();preview()};
+$('waTplVars').oninput=e=>{S.waTplVars=e.target.value;save();preview()};
+$('waMediaUrl').oninput=e=>{S.waMediaUrl=e.target.value;save()};
+$('waTpls').onclick=e=>{
+  const b=e.target.closest('button[data-tpl]');
+  if(b){S.tpl=b.dataset.tpl;S.wa=WA_TPLS[S.tpl];save();render();toast('WhatsApp template loaded');return}
+  if(e.target.id==='addLinks'){
+    const m=$('msg'),add=[];
+    if(!m.value.includes(WEB_URL))add.push('🌐 Website: '+WEB_URL);
+    if(!m.value.includes(APP_URL))add.push('📱 YoDoctor App: '+APP_URL);
+    if(add.length){m.value=(m.value.trim()+'\n\n'+add.join('\n')).trim();m.dispatchEvent(new Event('input'));toast('App & Web links added')}
+    else toast('App & Web links already in message');
+  }
+};
+$('waImgPick').onclick=()=>$('waImgFile').click();
+$('waImgFile').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  if(f.type.startsWith('image/')){
+    const r=new FileReader();
+    r.onload=ev=>{waFile={file:f,dataUrl:ev.target.result,name:f.name,type:f.type,mediaId:''};render();toast('Template image attached')};
+    r.readAsDataURL(f);
+  }else{
+    waFile={file:f,dataUrl:'',name:f.name,type:f.type,mediaId:''};render();toast('Template PDF attached');
+  }
+};
+$('waImgCopy').onclick=()=>copyWaImg(false);
+$('waImgClear').onclick=()=>{waFile={file:null,dataUrl:'',name:'',type:'',mediaId:''};$('waImgFile').value='';render();toast('Attachment removed')};
+$('emNormal').onclick=()=>{S.emMode='text';save();render()};
+$('emHtml').onclick=()=>{S.emMode='html';save();render()};
+$('emTpls').onclick=e=>{
+  const b=e.target.closest('button[data-etpl]');
+  if(b){const t=EM_TPLS[b.dataset.etpl];S.emTpl=b.dataset.etpl;S.subj=t.subj;S.em=t.body;save();render();toast('Email template loaded');return}
+  if(e.target.id==='emAddLinks'){
+    const m=$('msg'),add=[];
+    if(!m.value.includes(WEB_URL))add.push('Website: '+WEB_URL);
+    if(!m.value.includes(APP_URL))add.push('App: '+APP_URL);
+    if(add.length){m.value=(m.value.trim()+'\n\n'+add.join('\n')).trim();m.dispatchEvent(new Event('input'));toast('App & Web links added')}
+    else toast('App & Web links already in message');
+  }
+};
+$('emFilePick').onclick=()=>$('emFileInput').click();
+$('emFileInput').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  if(f.type.startsWith('image/')){
+    const r=new FileReader();
+    r.onload=ev=>{emFile={file:f,dataUrl:ev.target.result,name:f.name,type:f.type};render();toast('Poster attached to email')};
+    r.readAsDataURL(f);
+  }else{
+    emFile={file:f,dataUrl:'',name:f.name,type:f.type};render();toast('PDF attached to email');
+  }
+};
+$('emFileClear').onclick=()=>{emFile={file:null,dataUrl:'',name:'',type:''};$('emFileInput').value='';render();toast('Email attachment removed')};
+$('msg').oninput=e=>{if(S.ch==='wa'){S.wa=e.target.value;S.tpl=''}else{S.em=e.target.value;S.emTpl=''}save();preview();table()};
+$('subj').oninput=e=>{S.subj=e.target.value;save();preview();table()};
+$('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=$('msg'),v='{'+b.dataset.c+'}',p=t.selectionStart??t.value.length;t.value=t.value.slice(0,p)+v+t.value.slice(t.selectionEnd??p);t.focus();t.selectionStart=t.selectionEnd=p+v.length;t.dispatchEvent(new Event('input'))};
+const copy=async(txt,msg)=>{try{await navigator.clipboard.writeText(txt);toast(msg)}catch(e){toast('Copy was blocked by the browser')}};
+$('bcc').onclick=()=>{const list=rowStates().filter(x=>x.t&&!x.dup&&!x.sent).slice(0,50);if(!list.length){toast('No pending emails left');return}copy(list.map(x=>x.t).join(', '),list.length+' addresses copied: paste into BCC');};
+$('copyLog').onclick=()=>{if(!S.rows.length)return;copy(['Name,Phone,Email,WhatsApp sent,Email sent',...S.rows.map((r,i)=>[fill('{Name}',r),phone(r[S.map.phone]),mail(r[S.map.email]),isSent(r,i,'wa')?'yes':'no',isSent(r,i,'em')?'yes':'no'].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(','))].join('\n'),'Status list copied: paste into Excel')};
+$('reset').onclick=()=>{
+  if(!S.rows.length&&!Object.keys(S.sentTargets||{}).length)return;
+  if(!confirm(`Start a fresh ${S.ch==='wa'?'WhatsApp':'Email'} campaign? This clears previous "Sent" locks so you can message these contacts again.`))return;
+  Object.keys(S.sent).filter(k=>k.startsWith(S.ch+':')).forEach(k=>delete S.sent[k]);
+  if(S.sentTargets)Object.keys(S.sentTargets).filter(k=>k.startsWith(S.ch+':')).forEach(k=>delete S.sentTargets[k]);
+  rowErr={};save();table();toast('Ready for a new '+(S.ch==='wa'?'WhatsApp':'Email')+' campaign');
+};
+if(!S.map)S.map={name:'',phone:'',email:''};
+render();
+checkBackend();
+}
+</script>
+</body>
+</html>
