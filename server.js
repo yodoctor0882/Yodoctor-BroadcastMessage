@@ -17,11 +17,28 @@ app.get("/vendor/xlsx.full.min.js", (_req, res) => {
   );
 });
 
-app.use(express.static(__dirname, { dotfiles: "deny" }));
+app.get("/", (_req, res) => {
+  res.sendFile(path.join(__dirname, "index.html"));
+});
+
+app.get("/logo.png", (_req, res) => {
+  res.sendFile(path.join(__dirname, "logo.png"));
+});
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 16 * 1024 * 1024 },
+  limits: {
+    fileSize: 16 * 1024 * 1024,
+  },
+  fileFilter: (_req, file, cb) => {
+    const allowedTypes = ["image/jpeg", "image/png", "application/pdf"];
+
+    if (!allowedTypes.includes(file.mimetype)) {
+      return cb(new Error("Only JPG, PNG and PDF files are allowed."));
+    }
+
+    cb(null, true);
+  },
 });
 
 const transporters = new Map();
@@ -84,7 +101,6 @@ app.get("/api/health", (_req, res) => {
       gmailUser: gmail.user,
       gmailFromName: gmail.fromName,
       waApiVersion: wa.apiVersion,
-      waPhoneNumberId: wa.phoneNumberId,
       waDefaultTemplate: process.env.WA_DEFAULT_TEMPLATE || "",
       waDefaultLang: process.env.WA_DEFAULT_LANG || "en",
     },
@@ -92,10 +108,28 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.post("/api/config/save", (req, res) => {
+  const adminToken = process.env.CONFIG_ADMIN_TOKEN;
+
+  if (!adminToken) {
+    return res.status(503).json({
+      ok: false,
+      error: "Configuration admin token is not configured.",
+    });
+  }
+
+  const suppliedToken = String(req.get("x-admin-token") || "");
+  if (!suppliedToken || suppliedToken !== adminToken) {
+    return res.status(401).json({
+      ok: false,
+      error: "Unauthorized configuration request.",
+    });
+  }
+
   try {
     const b = req.body || {};
     const next = {
       PORT: String(PORT),
+      CONFIG_ADMIN_TOKEN: adminToken,
       GMAIL_USER:
         b.gmailUser !== undefined
           ? String(b.gmailUser).trim()
@@ -126,16 +160,23 @@ app.post("/api/config/save", (req, res) => {
         : process.env.WA_DEFAULT_LANG || "en",
     };
 
+    if (!/^v\d+\.\d+$/.test(next.WA_API_VERSION)) {
+      return res.status(400).json({
+        ok: false,
+        error: "Invalid WhatsApp API version.",
+      });
+    }
+
     const content =
       Object.entries(next)
-        .map(([k, v]) => `${k}=${formatEnvValue(v)}`)
+        .map(([key, value]) => `${key}=${formatEnvValue(value)}`)
         .join("\n") + "\n";
 
-    fs.writeFileSync(ENV_PATH, content, "utf8");
+    fs.writeFileSync(ENV_PATH, content, { encoding: "utf8", mode: 0o600 });
     Object.assign(process.env, next);
     transporters.clear();
 
-    res.json({
+    return res.json({
       ok: true,
       emailConfigured: Boolean(next.GMAIL_USER && next.GMAIL_APP_PASSWORD),
       whatsappConfigured: Boolean(
@@ -143,19 +184,25 @@ app.post("/api/config/save", (req, res) => {
       ),
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error("[CONFIG SAVE ERROR]", {
+      message: err.message,
+      code: err.code,
+    });
+
+    return res.status(500).json({
+      ok: false,
+      error: "Unable to save configuration.",
+    });
   }
 });
 
 app.post("/api/email/verify", async (req, res) => {
   const { user, pass } = getGmailCreds(req.body);
   if (!user || !pass) {
-    return res
-      .status(400)
-      .json({
-        ok: false,
-        error: "Gmail ID and 16-character App Password are required.",
-      });
+    return res.status(400).json({
+      ok: false,
+      error: "Gmail ID and 16-character App Password are required.",
+    });
   }
   try {
     const transporter = getTransporter(user, pass);
@@ -218,21 +265,16 @@ app.post("/api/email/send", upload.single("attachment"), async (req, res) => {
   const { user, pass, fromName } = getGmailCreds(b);
 
   if (!user || !pass) {
-    return res
-      .status(400)
-      .json({
-        ok: false,
-        error:
-          "Gmail ID or App Password missing. Set them in Settings or .env.",
-      });
+    return res.status(400).json({
+      ok: false,
+      error: "Gmail ID or App Password missing. Set them in Settings or .env.",
+    });
   }
   if (!to || !subject || !text) {
-    return res
-      .status(400)
-      .json({
-        ok: false,
-        error: "Recipient email, subject, and message text are required.",
-      });
+    return res.status(400).json({
+      ok: false,
+      error: "Recipient email, subject, and message text are required.",
+    });
   }
 
   try {
@@ -279,18 +321,26 @@ app.post(
   upload.single("file"),
   async (req, res) => {
     const { apiVersion, phoneNumberId, accessToken } = getWaCreds(req.body);
-    if (!phoneNumberId || !accessToken) {
-      return res
-        .status(400)
-        .json({
-          ok: false,
-          error: "WhatsApp Phone Number ID and Access Token are required.",
-        });
+
+    if (!/^v\d+\.\d+$/.test(apiVersion)) {
+      return res.status(400).json({
+        ok: false,
+        error: "Invalid WhatsApp API version.",
+      });
     }
+
+    if (!phoneNumberId || !accessToken) {
+      return res.status(400).json({
+        ok: false,
+        error: "WhatsApp Phone Number ID and Access Token are required.",
+      });
+    }
+
     if (!req.file) {
-      return res
-        .status(400)
-        .json({ ok: false, error: "No media file uploaded." });
+      return res.status(400).json({
+        ok: false,
+        error: "No media file uploaded.",
+      });
     }
 
     try {
@@ -300,40 +350,89 @@ app.post(
       form.append(
         "file",
         new Blob([req.file.buffer], { type: req.file.mimetype }),
-        req.file.originalname,
+        path.basename(req.file.originalname),
       );
 
-      const url = `https://graph.facebook.com/${encodeURIComponent(apiVersion)}/${encodeURIComponent(phoneNumberId)}/media`;
+      const url =
+        `https://graph.facebook.com/${encodeURIComponent(apiVersion)}/` +
+        `${encodeURIComponent(phoneNumberId)}/media`;
+
       const resp = await fetch(url, {
         method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}` },
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
         body: form,
+        signal: AbortSignal.timeout(30000),
       });
-      const data = await resp.json();
-      if (!resp.ok || !data.id) {
-        return res
-          .status(resp.status || 400)
-          .json({
-            ok: false,
-            error: data.error?.message || "Meta media upload failed",
-          });
+
+      const responseText = await resp.text();
+      let data = {};
+
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        console.error("[WhatsApp Media] Non-JSON response from Meta.");
+        return res.status(502).json({
+          ok: false,
+          error: "Invalid response received from Meta media API.",
+        });
       }
-      res.json({
+
+      if (!resp.ok || !data.id) {
+        console.error("[WhatsApp Media API Error]", {
+          status: resp.status,
+          code: data.error?.code,
+          message: data.error?.message,
+        });
+
+        return res.status(resp.status || 502).json({
+          ok: false,
+          error: data.error?.message || "Meta media upload failed.",
+          code: data.error?.code,
+        });
+      }
+
+      return res.json({
         ok: true,
         mediaId: data.id,
         mimeType: req.file.mimetype,
-        filename: req.file.originalname,
+        filename: path.basename(req.file.originalname),
       });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err.message });
+      console.error("[WHATSAPP MEDIA UPLOAD ERROR]", {
+        message: err.message,
+        cause: err.cause?.message,
+        code: err.cause?.code,
+      });
+
+      return res.status(502).json({
+        ok: false,
+        error: "Unable to connect to WhatsApp Meta media API.",
+        details: err.cause?.message || err.message,
+        code: err.cause?.code || null,
+      });
     }
   },
 );
 
 function buildMediaObj(media) {
-  if (!media) return null;
-  if (media.mediaId) return { id: String(media.mediaId) };
-  if (media.link) return { link: String(media.link) };
+  if (!media || typeof media !== "object") return null;
+
+  if (media.mediaId) {
+    return { id: String(media.mediaId).trim() };
+  }
+
+  if (media.link) {
+    try {
+      const mediaUrl = new URL(String(media.link).trim());
+      if (mediaUrl.protocol !== "https:") return null;
+      return { link: mediaUrl.toString() };
+    } catch {
+      return null;
+    }
+  }
+
   return null;
 }
 
@@ -343,25 +442,29 @@ app.post("/api/whatsapp/send", async (req, res) => {
   const to = String(b.to || "").replace(/\D/g, "");
   const mode = b.mode === "text" ? "text" : "template";
 
-  if (!phoneNumberId || !accessToken) {
-    return res
-      .status(400)
-      .json({
-        ok: false,
-        error:
-          "WhatsApp Phone Number ID or Access Token missing. Set them in Settings or .env.",
-      });
-  }
-  if (!to || to.length < 10) {
-    return res
-      .status(400)
-      .json({
-        ok: false,
-        error: "Valid recipient WhatsApp number is required.",
-      });
+  if (!/^v\d+\.\d+$/.test(apiVersion)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Invalid WhatsApp API version.",
+    });
   }
 
-  let payload = {
+  if (!phoneNumberId || !accessToken) {
+    return res.status(400).json({
+      ok: false,
+      error:
+        "WhatsApp Phone Number ID or Access Token missing. Set them in Settings or .env.",
+    });
+  }
+
+  if (!/^[1-9]\d{9,14}$/.test(to)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Enter a valid WhatsApp number with country code.",
+    });
+  }
+
+  const payload = {
     messaging_product: "whatsapp",
     recipient_type: "individual",
     to,
@@ -372,40 +475,93 @@ app.post("/api/whatsapp/send", async (req, res) => {
       b.templateName || process.env.WA_DEFAULT_TEMPLATE || "",
     ).trim();
     const languageCode = String(
-      b.languageCode || process.env.WA_DEFAULT_LANG || "en",
+      b.languageCode || process.env.WA_DEFAULT_LANG || "",
     ).trim();
-    if (!templateName) {
-      return res
-        .status(400)
-        .json({
-          ok: false,
-          error: "Meta-approved Template Name is required in template mode.",
-        });
-    }
-    const components = [];
-    if (b.header && (b.header.mediaId || b.header.link)) {
-      const hType = b.header.type === "document" ? "document" : "image";
-      const mediaObj = buildMediaObj(b.header);
-      if (hType === "document" && b.header.filename) {
-        mediaObj.filename = String(b.header.filename);
-      }
-      components.push({
-        type: "header",
-        parameters: [{ type: hType, [hType]: mediaObj }],
+
+    if (!/^[a-z0-9_]+$/.test(templateName)) {
+      return res.status(400).json({
+        ok: false,
+        error: "Valid Meta template name is required.",
       });
     }
+
+    if (!/^[a-z]{2,3}(_[A-Z]{2})?$/.test(languageCode)) {
+      return res.status(400).json({
+        ok: false,
+        error: "Valid template language code is required.",
+      });
+    }
+
+    const components = [];
+
+    if (b.header) {
+      const headerType = b.header.type === "document" ? "document" : "image";
+      const headerMedia = buildMediaObj(b.header);
+
+      if (!headerMedia) {
+        return res.status(400).json({
+          ok: false,
+          error:
+            "Valid HTTPS header media link or uploaded media ID is required.",
+        });
+      }
+
+      if (headerType === "document" && b.header.filename) {
+        headerMedia.filename = path.basename(String(b.header.filename));
+      }
+
+      components.push({
+        type: "header",
+        parameters: [
+          {
+            type: headerType,
+            [headerType]: headerMedia,
+          },
+        ],
+      });
+    }
+
     const bodyParams = Array.isArray(b.bodyParams)
-      ? b.bodyParams.map((v) => String(v ?? "").trim())
+      ? b.bodyParams.map((value) => String(value ?? "").trim())
       : [];
-    if (bodyParams.length) {
+
+    if (bodyParams.some((value) => !value)) {
+      return res.status(400).json({
+        ok: false,
+        error: "Template body parameters cannot be empty.",
+      });
+    }
+
+    if (bodyParams.length > 10) {
+      return res.status(400).json({
+        ok: false,
+        error: "Too many template body parameters.",
+      });
+    }
+
+    if (bodyParams.length > 0) {
       components.push({
         type: "body",
-        parameters: bodyParams.map((text) => ({
+        parameters: bodyParams.map((value) => ({
           type: "text",
-          text: text || "-",
+          text: value,
         })),
       });
     }
+
+    // ===== ADD DEBUG CODE HERE =====
+
+    console.log("========== WHATSAPP TEMPLATE DEBUG ==========");
+
+    console.log("Template Name:", templateName);
+    console.log("Language:", languageCode);
+    console.log("Body Parameters:", bodyParams);
+    console.log("Body Parameter Count:", bodyParams.length);
+
+    console.log("Complete Components:", JSON.stringify(components, null, 2));
+
+    console.log("=============================================");
+
     payload.type = "template";
     payload.template = {
       name: templateName,
@@ -413,28 +569,41 @@ app.post("/api/whatsapp/send", async (req, res) => {
       ...(components.length ? { components } : {}),
     };
   } else {
-    const text = String(b.text || "").trim();
-    const mediaObj = buildMediaObj(b.media);
-    if (!text && !mediaObj) {
-      return res
-        .status(400)
-        .json({ ok: false, error: "Message text or media is required." });
+    const messageText = String(b.text || "").trim();
+    const media = buildMediaObj(b.media);
+
+    if (!messageText && !media) {
+      return res.status(400).json({
+        ok: false,
+        error: "Message text or media is required.",
+      });
     }
-    if (mediaObj) {
-      const mType = b.media.type === "document" ? "document" : "image";
-      if (text) mediaObj.caption = text;
-      if (mType === "document" && b.media.filename)
-        mediaObj.filename = String(b.media.filename);
-      payload.type = mType;
-      payload[mType] = mediaObj;
+
+    if (media) {
+      const mediaType = b.media.type === "document" ? "document" : "image";
+
+      if (messageText) media.caption = messageText;
+
+      if (mediaType === "document" && b.media.filename) {
+        media.filename = path.basename(String(b.media.filename));
+      }
+
+      payload.type = mediaType;
+      payload[mediaType] = media;
     } else {
       payload.type = "text";
-      payload.text = { preview_url: true, body: text };
+      payload.text = {
+        preview_url: true,
+        body: messageText,
+      };
     }
   }
 
   try {
-    const url = `https://graph.facebook.com/${encodeURIComponent(apiVersion)}/${encodeURIComponent(phoneNumberId)}/messages`;
+    const url =
+      `https://graph.facebook.com/${encodeURIComponent(apiVersion)}/` +
+      `${encodeURIComponent(phoneNumberId)}/messages`;
+
     const resp = await fetch(url, {
       method: "POST",
       headers: {
@@ -442,24 +611,99 @@ app.post("/api/whatsapp/send", async (req, res) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(30000),
     });
-    const data = await resp.json();
-    if (!resp.ok) {
-      return res.status(resp.status || 400).json({
+
+    const responseText = await resp.text();
+    let data = {};
+
+    try {
+      data = responseText ? JSON.parse(responseText) : {};
+    } catch {
+      console.error("[WhatsApp] Meta returned a non-JSON response.");
+      return res.status(502).json({
         ok: false,
-        error: data.error?.message || "Meta WhatsApp API error",
-        code: data.error?.code,
+        error: "Invalid response received from Meta API.",
       });
     }
-    res.json({ ok: true, messageId: data.messages?.[0]?.id || "" });
+
+    if (!resp.ok) {
+      console.error("[WhatsApp API Error]", {
+        status: resp.status,
+        code: data.error?.code,
+        type: data.error?.type,
+        message: data.error?.message,
+        fbtrace_id: data.error?.fbtrace_id,
+      });
+
+      return res.status(resp.status || 502).json({
+        ok: false,
+        error: data.error?.message || "Meta WhatsApp API error.",
+        code: data.error?.code,
+        type: data.error?.type,
+      });
+    }
+
+    const messageId = data.messages?.[0]?.id || "";
+
+    console.log("[WhatsApp Accepted]", {
+      messageId,
+      recipient: to,
+      timestamp: new Date().toISOString(),
+    });
+
+    return res.json({
+      ok: true,
+      messageId,
+      status: "accepted_by_meta",
+    });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error("[WHATSAPP SEND ERROR]", {
+      message: err.message,
+      cause: err.cause?.message,
+      code: err.cause?.code,
+      name: err.name,
+    });
+
+    return res.status(502).json({
+      ok: false,
+      error: "Unable to connect to WhatsApp Meta API.",
+      details: err.cause?.message || err.message,
+      code: err.cause?.code || null,
+    });
   }
 });
 
-// app.listen(PORT, () => {
-//   console.log(`YoDoctor Broadcast server running at http://localhost:${PORT}`);
-// });
+// Handle upload/parser errors without exposing internal stack traces.
+app.use((err, _req, res, _next) => {
+  if (err instanceof multer.MulterError) {
+    const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    return res.status(status).json({
+      ok: false,
+      error:
+        err.code === "LIMIT_FILE_SIZE"
+          ? "File is too large. Maximum allowed size is 16 MB."
+          : err.message,
+    });
+  }
+
+  if (err) {
+    console.error("[REQUEST ERROR]", {
+      message: err.message,
+      code: err.code,
+    });
+
+    return res.status(400).json({
+      ok: false,
+      error: err.message || "Invalid request.",
+    });
+  }
+
+  return res.status(404).json({
+    ok: false,
+    error: "Not found.",
+  });
+});
 
 if (require.main === module) {
   app.listen(PORT, () => {

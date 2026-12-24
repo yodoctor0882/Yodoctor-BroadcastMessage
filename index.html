@@ -378,7 +378,9 @@ let srv={connected:false,emailConfigured:false,whatsappConfigured:false};
 let rowErr={},sendingIdx=-1,stopBulk=false,bulkRunning=false;
 try{
   const old=JSON.parse(localStorage.getItem('ydbc2')||'null');
+
   const s=JSON.parse(localStorage.getItem(K)||'null')||old;
+
   if(s){Object.assign(S,s);if(!S.sentTargets)S.sentTargets={}}
 }catch(e){}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
@@ -545,7 +547,11 @@ function render(){
   $('metaModeNote').textContent=S.waMode==='text'
     ?'Direct Text mode only works if the recipient messaged your WhatsApp Business number in the last 24 hours.'
     :'Broadcasts to new contacts require a Meta-approved template in WhatsApp Manager. Attached image/PDF above is uploaded to Meta automatically.';
-  $('waTplName').value=S.waTplName||'';$('waTplLang').value=S.waTplLang||'en';$('waTplVars').value=S.waTplVars??'{Name}, {Clinic}';$('waMediaUrl').value=S.waMediaUrl||'';
+
+  $('waTplName').value = S.waTplName || 'yodoctor_clinic_introduction';
+$('waTplLang').value = S.waTplLang || 'en';
+$('waTplVars').value = S.waTplVars ?? '{Name}';
+$('waMediaUrl').value = S.waMediaUrl || '';
   $('waImgPrev').hidden=!waFile.name;$('waImgCopy').hidden=!(waFile.dataUrl&&waFile.type.startsWith('image/'));$('waImgClear').hidden=!waFile.name;
   if(waFile.name){
     $('waImgThumb').hidden=!waFile.dataUrl;
@@ -577,11 +583,20 @@ function preview(){
   const tplNote=(S.waMode!=='text'&&S.waTplName)?`<div style="font-size:12px;color:var(--mute);margin-bottom:6px">Meta Template: <strong>${esc(S.waTplName)}</strong> (${esc(S.waTplLang||'en')}) · Params: ${esc(parseBodyParams(r).join(' | ')||'none')}</div>`:'';
   $('pv').innerHTML=`<b>Preview for ${who}</b>${tplNote}${imgHtml}${bodyHtml}`;
 }
-function parseBodyParams(r){
-  const raw=String(S.waTplVars||'').trim();
-  if(!raw)return[];
-  return raw.split(',').map(p=>fill(p.trim(),r)).filter(Boolean);
+
+function parseBodyParams(r) {
+  const doctorName = String(
+    fill('{Name}', r) || ''
+  ).trim();
+
+  if (!doctorName) {
+    throw new Error('Doctor name is missing.');
+  }
+
+  return [doctorName];
 }
+
+
 function table(){
   const states=rowStates();
   const uniqueOk=states.filter(x=>x.t&&!x.dup);
@@ -683,9 +698,16 @@ async function checkBackend(){
       if(d.defaults.gmailFromName)$('cfgFromName').value=d.defaults.gmailFromName;
       if(d.defaults.waPhoneNumberId)$('cfgWaPhoneId').value=d.defaults.waPhoneNumberId;
       if(d.defaults.waApiVersion)$('cfgWaVer').value=d.defaults.waApiVersion;
-      if(!S.waTplName&&d.defaults.waDefaultTemplate)S.waTplName=d.defaults.waDefaultTemplate;
-      if(d.defaults.waDefaultLang&&!S.waTplLang)S.waTplLang=d.defaults.waDefaultLang;
-    }
+      // if(!S.waTplName&&d.defaults.waDefaultTemplate)S.waTplName=d.defaults.waDefaultTemplate;
+      if (!S.waTplName) {
+        S.waTplName = d.defaults.waDefaultTemplate || 'yodoctor_clinic_introduction';
+      }
+
+  if(d.defaults.waDefaultLang&&!S.waTplLang)S.waTplLang=d.defaults.waDefaultLang;
+  }
+  if (d.defaults.waDefaultLang && !S.waTplLang) {
+  S.waTplLang = d.defaults.waDefaultLang;
+}
   }catch(e){srv.connected=false}
   updateApiBadges();render();
 }
@@ -693,14 +715,26 @@ $('cfgToggle').onclick=()=>{$('cfgPanel').hidden=!$('cfgPanel').hidden};
 ['cfgGmailUser','cfgGmailPass','cfgWaPhoneId','cfgWaToken'].forEach(id=>$(id).oninput=updateApiBadges);
 $('btnSaveCfg').onclick=async()=>{
   const c=getCreds();
-  try{
-    const r=await fetch('/api/config/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...c,waDefaultTemplate:S.waTplName,waDefaultLang:S.waTplLang})});
-    const d=await r.json();
-    if(!d.ok)throw new Error(d.error||'Save failed');
-    srv.emailConfigured=d.emailConfigured;srv.whatsappConfigured=d.whatsappConfigured;
-    $('cfgGmailPass').value='';$('cfgWaToken').value='';
-    updateApiBadges();toast('Saved credentials to .env');
-  }catch(err){toast('Error: '+err.message)}
+  const adminToken = $('cfgAdminToken').value.trim();
+
+if (!adminToken) {
+  throw new Error('Configuration admin token is required.');
+}
+
+const r = await fetch('/api/config/save', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'x-admin-token': adminToken
+  },
+  body: JSON.stringify({
+    ...c,
+    waDefaultTemplate: S.waTplName,
+    waDefaultLang: S.waTplLang
+  })
+});
+  
+  
 };
 $('btnVerifyEmail').onclick=async()=>{
   const c=getCreds();
@@ -758,7 +792,8 @@ async function autoSendRow(i){
       if(waFile.file){
         const mediaId=await ensureWaMediaId();
         mediaSpec={type:waFile.type==='application/pdf'?'document':'image',mediaId,filename:waFile.name};
-      }else if(S.waMediaUrl&&S.waMediaUrl.trim()){
+      }else if(S.waMediaUrl && S.waMediaUrl.trim()){
+
         const u=S.waMediaUrl.trim();
         mediaSpec={type:/\.pdf(\?|$)/i.test(u)?'document':'image',link:u,filename:'YoDoctor-Brochure.pdf'};
       }
